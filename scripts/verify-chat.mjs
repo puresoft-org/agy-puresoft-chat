@@ -108,6 +108,9 @@ try {
   await page.route('http://localhost/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' }))
   await page.goto('http://localhost/')
   page.on('pageerror', error => errors.push(String(error)))
+  page.on('console', msg => {
+    if (msg.type() === 'error') errors.push(msg.text())
+  })
 
   let activeCalls = 0
   await page.exposeFunction('requestTool', async (name, args) => {
@@ -304,6 +307,71 @@ try {
   await outgoing.locator('video').waitFor({ state: 'detached' })
   assert.equal(await input.inputValue(), '视频之后的草稿')
   assert.ok(await app.locator('#mediaMode').evaluate(el => document.activeElement === el))
+
+  // Exercise both bottom pinning and reading earlier messages with a non-zero scroll offset.
+  for (let seq = 5; seq <= 36; seq++) {
+    const message = { ...first, id: 'm' + seq, seq, content: '消息 ' + seq, mentions: [] }
+    await push({ event: 'message.new', data: { conversation_id: group.id, message } })
+  }
+  await flow.locator('article[data-seq="36"]').waitFor()
+  const history = app.locator('#history')
+  const geometry = () => history.evaluate(async el => {
+    // Let ResizeObserver and any resulting scroll adjustments run before measuring.
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const rect = selector => document.querySelector(selector).getBoundingClientRect()
+    const { top, height } = el.getBoundingClientRect()
+    const last = Array.from(el.querySelectorAll('article')).at(-1)
+    const input = rect('#input')
+    return {
+      header: rect('.roomHead').height, top, height, scrollTop: el.scrollTop,
+      lastBottom: last.getBoundingClientRect().bottom,
+      inputTop: input.top, inputHeight: input.height,
+    }
+  })
+  const typing = (user, name) => push({
+    event: 'typing', data: { conversation_id: group.id, user_id: user.user_id, display_name: name, is_typing: !!name },
+  })
+  const longNames = '小明、小红、'.repeat(20) + '小林'
+  for (const width of [340, 960]) {
+    await page.setViewportSize({ width, height: 780 })
+    for (const offset of [0, 120]) {
+      await history.evaluate((el, offset) => { el.scrollTop = el.scrollHeight - el.clientHeight - offset }, offset)
+      const baseline = await geometry()
+      assert.ok(baseline.scrollTop > 0)
+      assert.equal(await history.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop), offset)
+      const check = async (id, text) => {
+        await app.locator('#' + id).filter({ hasText: text }).waitFor()
+        assert.deepEqual(await geometry(), baseline)
+        const visible = app.locator('#roomState:visible, #typing:visible, #roomInfo:visible')
+        assert.deepEqual(await visible.evaluateAll(nodes => nodes.map(n => n.id)), [id])
+      }
+      await check('roomInfo', '位成员')
+      await typing(peer, '小明')
+      await check('typing', '小明 正在输入…')
+      await typing(peer, longNames)
+      await check('typing', longNames + ' 正在输入…')
+      const style = await app.locator('.roomHead #typing').evaluate(el => {
+        const { whiteSpace, textOverflow, overflow } = getComputedStyle(el)
+        const spinner = getComputedStyle(el, '::before').animationName
+        return { whiteSpace, textOverflow, overflow, clipped: el.scrollWidth > el.clientWidth, spinner }
+      })
+      assert.deepEqual(style, {
+        whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', clipped: true, spinner: 'spin',
+      })
+      await push({ event: 'state', data: 'disconnected' })
+      await check('roomState', '本机离线')
+      await typing(peer, '')
+      await app.locator('#typing:empty').waitFor({ state: 'attached' })
+      await check('roomState', '本机离线')
+      await push({ event: 'state', data: 'connected' })
+      await check('roomInfo', '位成员')
+      await typing(bot, '小助手')
+      await check('typing', '小助手 响应中')
+      await typing(bot, '')
+      await check('roomInfo', '位成员')
+      console.log(`PASS: typing layout unchanged at ${width}px, ${offset}px from bottom`, baseline)
+    }
+  }
   assert.ok(peakConcurrentToolCalls <= 4, `Peak concurrent tools/call (${peakConcurrentToolCalls}) exceeded Antigravity cap of 4`)
   assert.deepEqual(errors, [])
   console.log(`PASS: bundled Antigravity iframe (peak concurrent tools/call = ${peakConcurrentToolCalls}/4), long-poll real-time events, server-backed UI prefs, mentions, folding, IME, ACK ordering, retries, drafts, stickers, multi-image and video sends`)
