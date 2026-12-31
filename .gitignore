@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+*.tmp
+*.tsbuildinfo
+.env
+.env.*
+/bundle/*
+!/bundle/server.js
+!/bundle/app.html
+!/plugin.json
+!/mcp_config.json

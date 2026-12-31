@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "puresoft-chat",
+  "displayName": "Puresoft",
+  "version": "1.0.0",
+  "description": "在 Google Antigravity 侧边栏或全屏视图收发 Puresoft 私聊与群聊消息、图文、视频和表情包，并在多个工作区之间共享登录状态。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "打开 Puresoft 侧边栏",
+    "查看 Puresoft 本地共享进程和连接状态",
+    "说明如何使用 Personal Key 登录并配置 Puresoft"
+  ],
+  "author": {
+    "name": "puresoft-org",
+    "url": "https://github.com/puresoft-org"
+  },
+  "homepage": "https://github.com/puresoft-org/agy-puresoft-chat",
+  "repository": "https://github.com/puresoft-org/agy-puresoft-chat",
+  "license": "MIT",
+  "keywords": [
+    "puresoft",
+    "chat",
+    "messaging",
+    "im",
+    "mcp-app"
+  ]
+}

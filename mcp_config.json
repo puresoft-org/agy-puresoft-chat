@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "puresoft-chat": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bundle/server.js",
+        "--data-dir",
+        "${PLUGIN_DATA}"
+      ]
+    }
+  }
+}
